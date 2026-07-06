@@ -106,6 +106,30 @@ class TestTotpSetup:
         resp = await client.post(f"/api/v1/children/{child_id}/totp/setup")
         assert resp.status_code == 401
 
+    async def test_secret_is_stored_encrypted_not_plaintext(
+        self, client, registered_parent, db_session
+    ):
+        """Regression for CRITICAL S2 — totp_secret must never hit the DB in cleartext."""
+        import uuid as _uuid
+
+        from app.core.crypto import is_encrypted
+        from app.models.user import User
+
+        child_id = await _create_child(client, registered_parent, name="EncryptedKind")
+        resp = await client.post(
+            f"/api/v1/children/{child_id}/totp/setup",
+            headers=registered_parent["headers"],
+        )
+        plaintext_secret = resp.json()["secret"]
+
+        result = await db_session.execute(
+            User.__table__.select().where(User.id == _uuid.UUID(child_id))
+        )
+        row = result.mappings().one()
+
+        assert row["totp_secret"] != plaintext_secret
+        assert is_encrypted(row["totp_secret"])
+
 
 class TestTotpSettings:
     async def test_update_mode_to_override(self, client, registered_parent):

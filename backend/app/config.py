@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    # At-rest encryption for TOTP secrets (base64-encoded 32-byte AES-256 key,
+    # e.g. `python3 -c "import secrets,base64; print(base64.b64encode(secrets.token_bytes(32)).decode())"`)
+    # Deliberately separate from SECRET_KEY (JWT signing) so compromising one doesn't compromise the other.
+    TOTP_ENCRYPTION_KEY: str
+
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 

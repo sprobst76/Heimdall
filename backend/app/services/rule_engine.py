@@ -14,6 +14,7 @@ from datetime import date, datetime, time, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.crypto import decrypt_secret
 from app.core.redis_client import get_redis
 
 RULES_CACHE_TTL = 30  # seconds
@@ -245,7 +246,7 @@ async def _compute_current_rules(
     if child.totp_enabled and child.totp_secret:
         totp_config = {
             "enabled": True,
-            "secret": child.totp_secret,
+            "secret": decrypt_secret(child.totp_secret),
             "mode": child.totp_mode,
             "tan_minutes": child.totp_tan_minutes,
             "override_minutes": child.totp_override_minutes,

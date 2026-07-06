@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.crypto import encrypt_secret, decrypt_secret
 from app.core.dependencies import require_child, require_parent
 from app.core.rate_limit import limiter
 from app.database import get_db
@@ -76,7 +77,9 @@ async def setup_totp(
     secret = generate_totp_secret()
     uri = get_provisioning_uri(secret, child.name, family_name)
 
-    child.totp_secret = secret
+    # Store encrypted at rest; the plaintext secret is only ever returned once
+    # here so the parent can scan it into their authenticator app.
+    child.totp_secret = encrypt_secret(secret)
     child.totp_enabled = True
     await db.commit()
 
@@ -200,7 +203,7 @@ async def unlock_totp(
         )
 
     # Verify the TOTP code
-    if not verify_totp_code(child.totp_secret, body.code):
+    if not verify_totp_code(decrypt_secret(child.totp_secret), body.code):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Ungültiger Code",
