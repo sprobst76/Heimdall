@@ -80,6 +80,11 @@ services:
       - TOTP_ENCRYPTION_KEY=${TOTP_ENCRYPTION_KEY:?ENV_VAR_REQUIRED}
       - CORS_ORIGINS=${CORS_ORIGINS:-["https://heimdall.lab.${DOMAIN}"]}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # "*" is safe here specifically because this service has no `ports:`
+      # mapping — it's only reachable via the ai-lab_ai-lab network from
+      # Traefik, never directly. If that ever changes, restrict this to
+      # Traefik's actual container/network IP.
+      - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-*}
       - HOLIDAY_COUNTRY=DE
       - HOLIDAY_SUBDIVISION=DE-BW
     volumes:

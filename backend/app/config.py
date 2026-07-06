@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
+    # Comma-separated list of reverse-proxy IPs allowed to set X-Forwarded-For
+    # for rate-limiting purposes (or "*" to trust any peer — only safe when
+    # this service has no directly-reachable network path, e.g. no published
+    # port, only reachable via a reverse proxy on an internal network).
+    TRUSTED_PROXY_IPS: str = "127.0.0.1"
+
     # App
     APP_NAME: str = "Heimdall API"
     API_V1_PREFIX: str = "/api/v1"
