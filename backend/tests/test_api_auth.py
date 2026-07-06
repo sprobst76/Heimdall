@@ -89,6 +89,18 @@ class TestLogin:
         assert resp.status_code == 401
 
 
+class TestLoginPin:
+    @pytest.mark.parametrize("bad_pin", ["abcd", "123", "1234567890", "12 34", ""])
+    async def test_login_pin_rejects_invalid_pin_format(self, client, bad_pin):
+        """Regression for S6 — malformed pins must 422 before hitting auth logic."""
+        resp = await client.post("/api/v1/auth/login-pin", json={
+            "child_name": "Irgendwer",
+            "family_name": "Irgendeine Familie",
+            "pin": bad_pin,
+        })
+        assert resp.status_code == 422
+
+
 class TestRefresh:
     async def test_refresh_success(self, client):
         reg = await client.post("/api/v1/auth/register", json={

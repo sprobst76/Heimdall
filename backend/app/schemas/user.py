@@ -13,7 +13,7 @@ class ChildCreate(BaseModel):
     name: str
     age: int | None = None
     avatar_url: str | None = None
-    pin: str | None = None  # 4-6 digit PIN for child app
+    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$")
 
 
 class ChildUpdate(BaseModel):
@@ -23,7 +23,7 @@ class ChildUpdate(BaseModel):
 
 
 class ChildPinReset(BaseModel):
-    pin: str = Field(min_length=4, max_length=20)
+    pin: str = Field(pattern=r"^\d{4,8}$")
 
 
 class UserResponse(UserBase):

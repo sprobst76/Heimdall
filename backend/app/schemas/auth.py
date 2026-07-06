@@ -34,7 +34,7 @@ class RegisterWithInvitationRequest(BaseModel):
 class PinLoginRequest(BaseModel):
     child_name: str
     family_name: str
-    pin: str
+    pin: str = Field(pattern=r"^\d{4,8}$")
 
 
 class ProfileUpdate(BaseModel):

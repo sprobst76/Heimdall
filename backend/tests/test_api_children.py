@@ -41,6 +41,19 @@ class TestCreateChild:
         )
         assert resp.status_code == 403
 
+    @pytest.mark.parametrize("bad_pin", ["abcd", "123", "1234567890", "12 34", ""])
+    async def test_create_child_rejects_invalid_pin_format(
+        self, client, registered_parent, bad_pin
+    ):
+        """Regression for S6 — pin must be 4-8 digits, not arbitrary text."""
+        p = registered_parent
+        resp = await client.post(
+            f"/api/v1/families/{p['family_id']}/children/",
+            headers=p["headers"],
+            json={"name": "Kind", "age": 7, "pin": bad_pin},
+        )
+        assert resp.status_code == 422
+
 
 class TestListChildren:
     async def test_list_children(self, client, registered_parent):
@@ -137,3 +150,41 @@ class TestDeleteChild:
             headers=p["headers"],
         )
         assert resp2.status_code == 404
+
+
+class TestResetChildPin:
+    async def test_reset_pin_with_valid_format(self, client, registered_parent):
+        p = registered_parent
+        create_resp = await client.post(
+            f"/api/v1/families/{p['family_id']}/children/",
+            headers=p["headers"],
+            json={"name": "PinKind", "age": 9, "pin": "1234"},
+        )
+        child_id = create_resp.json()["id"]
+
+        resp = await client.put(
+            f"/api/v1/families/{p['family_id']}/children/{child_id}/pin",
+            headers=p["headers"],
+            json={"pin": "567890"},
+        )
+        assert resp.status_code == 204
+
+    @pytest.mark.parametrize("bad_pin", ["abcd", "123", "1234567890", ""])
+    async def test_reset_pin_rejects_invalid_format(
+        self, client, registered_parent, bad_pin
+    ):
+        """Regression for S6 — pin must be 4-8 digits, not arbitrary text."""
+        p = registered_parent
+        create_resp = await client.post(
+            f"/api/v1/families/{p['family_id']}/children/",
+            headers=p["headers"],
+            json={"name": "PinKind2", "age": 9, "pin": "1234"},
+        )
+        child_id = create_resp.json()["id"]
+
+        resp = await client.put(
+            f"/api/v1/families/{p['family_id']}/children/{child_id}/pin",
+            headers=p["headers"],
+            json={"pin": bad_pin},
+        )
+        assert resp.status_code == 422
