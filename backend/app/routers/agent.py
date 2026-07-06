@@ -170,21 +170,25 @@ async def websocket_endpoint(
 ):
     """WebSocket endpoint for real-time device agent communication.
 
-    The device must send its device token as the first message after
-    connecting. The server validates the token and then enters a
+    The device authenticates via an X-Device-Token handshake header (not a
+    post-connect plaintext message, which could land in WS message logs or
+    intermediary proxies). The server validates the token and then enters a
     bidirectional message loop.
 
     Server can push: rules_updated, block, unblock, tan_activated.
     Device can send: ping, heartbeat, usage_update, status_report.
     """
+    device_token = websocket.headers.get("x-device-token")
+    if not device_token:
+        await websocket.close(code=4001)
+        return
+
     await websocket.accept()
     device = None
     family_id = None
 
     try:
-        # First message must be the device token for authentication
-        auth_message = await websocket.receive_text()
-        token_hash = _hash_token(auth_message)
+        token_hash = _hash_token(device_token)
 
         result = await db.execute(
             select(Device).where(

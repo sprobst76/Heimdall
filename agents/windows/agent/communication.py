@@ -242,13 +242,14 @@ class WsClient:
         """
         url = self._config.ws_url
         log.info("Connecting to WebSocket at %s", url)
-        self._ws = await websockets.connect(url)
+        # Device token goes in a handshake header, not a post-connect
+        # plaintext message, so it never lands in WS message logs/proxies.
+        self._ws = await websockets.connect(
+            url,
+            additional_headers={"X-Device-Token": self._config.device_token},
+        )
 
-        # Step 1: send device token as plain text.
-        await self._ws.send(self._config.device_token)
-        log.debug("Sent device token for authentication")
-
-        # Step 2: wait for auth_ok.
+        # Wait for auth_ok.
         raw = await self._ws.recv()
         msg = json.loads(raw)
         if msg.get("type") != "auth_ok":

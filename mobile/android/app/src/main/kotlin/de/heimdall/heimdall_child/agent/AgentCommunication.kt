@@ -107,12 +107,15 @@ class AgentCommunication(private val context: Context) {
         val url = "$wsUrl$API_PREFIX/agent/ws"
         Log.i(TAG, "Connecting WebSocket to $url")
 
-        val request = Request.Builder().url(url).build()
+        // Device token is sent as a handshake header, not a post-connect
+        // plaintext message, so it never lands in WS message logs/proxies.
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("X-Device-Token", deviceToken)
+            .build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
-                // Send device token as first message for authentication
-                ws.send(deviceToken)
-                Log.i(TAG, "WebSocket opened, sent auth token")
+                Log.i(TAG, "WebSocket opened")
                 onConnected?.invoke()
             }
 
