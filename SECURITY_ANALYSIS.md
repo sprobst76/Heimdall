@@ -1,210 +1,139 @@
-# Heimdall - Datensicherheitsanalyse
+# Heimdall — Sicherheitsanalyse
 
-## 1. Datenklassifizierung nach Schutzbedarf
+**Stand:** 2026-07-06 (nach Umsetzung der Findings aus `PROJEKT-ANALYSE-2026-07-06.md`)
 
-### Kritisch (höchster Schutzbedarf)
+Diese Fassung ersetzt die vorherige Version vollständig. Die vorherige Version beschrieb eine
+nie umgesetzte Wunsch-Architektur (client-seitige Familien-Key-Verschlüsselung,
+Zero-Knowledge-Proofs für Quest-Fotos) und überging dabei die real gravierendsten Lücken
+(Broken Access Control, TOTP-Secret im Klartext, Selbst-Freigabe durch das Kind). Dieses
+Dokument beschreibt stattdessen den tatsächlichen Code-Stand: was umgesetzt ist, was bewusst
+zurückgestellt wurde und warum, und was als strukturelle Grenze akzeptiert ist.
 
-| Daten | Risiko | Schutzmaßnahme | Aufwand | Performance | Datenverlust-Risiko |
-|-------|--------|---------------|---------|-------------|---------------------|
-| **TAN-Codes** | Hoch (Missbrauch möglich) | Client-seitige Verschlüsselung + kurzlebige Gültigkeit | Mittel (3-5 Tage) | Minimal (±5%) | Mittel (Familien-Key nötig) |
-| **Nutzungsdaten** (welche Apps, wie lange) | Hoch (Privatsphäre) | Aggregierte Hashes statt Rohdaten | Niedrig (1-2 Tage) | Minimal (±2%) | Kein (rekonstruierbar) |
-| **Quest-Nachweise** (Fotos) | Hoch (persönliche Daten) | Zero-Knowledge Proofs oder sofortige Löschung nach Verifikation | Hoch (1-2 Wochen) | Mittel (±15-20%) | Kein (nur temporär) |
+## 1. Der strukturelle Kern-Widerspruch
 
-### Wichtig (hoher Schutzbedarf)
+Der Agent läuft auf dem Gerät des Kindes — **gegnerisch kontrollierter Hardware**. Alles, was
+dort im Klartext liegt, ist mit Root (Android) bzw. lokalem Zugriff (Windows) auslesbar und
+veränderbar. Das ist kein Bug, sondern eine strukturelle Grenze:
 
-| Daten | Risiko | Schutzmaßnahme | Aufwand | Performance | Datenverlust-Risiko |
-|-------|--------|---------------|---------|-------------|---------------------|
-| **App-Gruppen** | Mittel (Regelumgehung) | Familien-spezifische Verschlüsselung | Mittel (2-3 Tage) | Minimal (±3%) | Mittel (Key nötig) |
-| **Zeitregeln** | Mittel (Regelumgehung) | Client-seitige Speicherung mit Sync | Niedrig (1 Tag) | Kein Einfluss | Hoch (lokaler Verlust) |
-| **Geräte-IDs** | Mittel (Tracking) | Hashing + Salting | Niedrig (1 Tag) | Kein Einfluss | Kein |
+> Ein rein software-basierter Agent ohne Device-Owner-/MDM-Provisioning kann ein technisch
+> versiertes Kind grundsätzlich nicht zuverlässig einschränken.
 
-### Standard (normaler Schutzbedarf)
+Diese Grenze wird hier nicht als gelöst behauptet. Wo eine Maßnahme sie nur *verschiebt* statt
+*schließt* (z. B. Verschlüsselung, die bei Root-Zugriff auf denselben Schlüssel wieder umgehbar
+wäre), steht das explizit dabei.
 
-| Daten | Risiko | Schutzmaßnahme | Aufwand | Performance | Datenverlust-Risiko |
-|-------|--------|---------------|---------|-------------|---------------------|
-| **Familien-Metadaten** | Niedrig | Standard-DB-Verschlüsselung | Gering (included) | Kein Einfluss | Kein |
-| **Analyse-Daten** | Niedrig | Aggregation vor Speicherung | Gering (included) | Kein Einfluss | Kein |
+## 2. Datenklassifizierung (Ist-Zustand)
 
-## 2. Risikoanalyse
+| Daten | Schutzbedarf | Tatsächlicher Schutz | Wo im Code |
+|---|---|---|---|
+| **TOTP-Secret** (Eltern-Override) | Kritisch | AES-256-GCM in der DB, serverseitiger `TOTP_ENCRYPTION_KEY` (separat vom JWT-`SECRET_KEY`) | `backend/app/core/crypto.py`, `backend/app/routers/totp.py` |
+| **TAN-Codes** | Hoch | Kryptographischer Zufall (`secrets`-Modul), Rate-Limit auf Redeem, Family-Scope-Check | `backend/app/services/tan_service.py`, `backend/app/routers/tans.py` |
+| **Device-Token** (Windows) | Kritisch | DPAPI-Verschlüsselung (machine-scope) statt Klartext-JSON | `agents/windows/agent/secure_storage.py` |
+| **Device-Token** (Backend-Auth) | Kritisch | Nur SHA-256-Hash in der DB gespeichert (Rohwert nur einmalig bei Registrierung sichtbar) | `backend/app/models/device.py` |
+| **JWT Access/Refresh** (Web-Frontend) | Hoch | httpOnly-Cookies statt `localStorage`, CSRF-Schutz (Double-Submit) | `backend/app/core/cookies.py`, `backend/app/core/csrf.py` |
+| **Quest-Nachweise** (Fotos) | Hoch | Family-scoped Zugriffskontrolle beim Abruf; keine Verschlüsselung at-rest | `backend/app/routers/uploads.py` |
+| **Nutzungsdaten** | Mittel | Family-/Child-Scope-Check auf allen Analytics-Endpoints; automatische Löschung nach 90 Tagen | `backend/app/routers/analytics.py`, `backend/app/main.py` (Cleanup-Job) |
+| **PIN** (Kind-Login) | Mittel | Passlib-Hash + Format-Validierung (4–8 Ziffern) | `backend/app/schemas/auth.py`, `backend/app/schemas/user.py` |
 
-### Datenverlust-Szenarien
+**Explizit nicht umgesetzt und auch nicht geplant:** client-seitige Familien-Key-Verschlüsselung,
+Zero-Knowledge-Proofs für Fotoverifikation. Die ZKP-Idee der Vorversion ist für Bildinhalts-Prüfung
+kryptographisch keine funktionierende Lösung (ein ZKP beweist die Korrektheit einer *Berechnung*
+über bekannte Eingaben — nicht, ob ein beliebiges Foto ein aufgeräumtes Zimmer zeigt) und wird
+gestrichen.
 
-1. **Familien-Key Verlust**:
-   - **Auswirkung**: Alle verschlüsselten Daten (TANs, App-Gruppen) unlesbar
-   - **Wahrscheinlichkeit**: Mittel (abhängig von Key-Management)
-   - **Recovery**: Nur mit Backup-Key oder Admin-Zugriff möglich
+## 3. Umgesetzte Fixes (2026-07-06)
 
-2. **Nutzerpasswort vergessen**:
-   - **Auswirkung**: Kein Zugriff auf Key-Derivation möglich
-   - **Wahrscheinlichkeit**: Hoch (typisches Nutzerverhalten)
-   - **Recovery**: Passwort-Reset mit Key-Neugenerierung nötig
+Reihenfolge nach Schweregrad der ursprünglichen Analyse. Details in den jeweiligen Commit-Messages.
 
-3. **Zero-Knowledge Proof Fehler**:
-   - **Auswirkung**: Falsche Quest-Verifikation
-   - **Wahrscheinlichkeit**: Niedrig (bei guter Implementierung)
-   - **Recovery**: Manuelle Überprüfung nötig
+| Finding | Beschreibung | Fix |
+|---|---|---|
+| **S1** (CRITICAL) | Cross-Family-IDOR im Analytics-Router | Family-/Child-Scope-Check auf allen 3 Endpoints |
+| **S2** (CRITICAL) | TOTP-Secret im Klartext in der DB | AES-256-GCM, separater Encryption-Key, Migration für Bestandsdaten |
+| **A1** (CRITICAL) | Android-Agent nie mit echtem Device-Token konfiguriert | Kind-Self-Registration-Endpoint + Flutter-Wiring; deckte zusätzlich einen kaputten `AuthProvider.checkAuth()` auf (Kind-Info ging nach App-Neustart verloren) |
+| **W1** (CRITICAL) | Windows Remote-Control-Server offen im LAN, ohne Auth | Bind auf `127.0.0.1`, Shared-Secret, nur noch im `--demo`-Modus startbar |
+| **W2** (CRITICAL) | Windows Device-Token im Klartext in `%PROGRAMDATA%` | DPAPI-Verschlüsselung (machine-scope) + Best-Effort-ACL |
+| **S3** (HIGH) | Kind konnte eigene Quests per KI-Check selbst freigeben | `/llm/verify-proof` auf Eltern beschränkt; Auto-Approve wird nirgends mehr dem Kind zugeschrieben (`reviewer_id=None`) |
+| **S4** (MEDIUM) | TAN-Codes mit nicht-kryptographischem `random` | Umstellung auf `secrets` |
+| **S5** (MEDIUM) | Rate-Limit-Key ignorierte Reverse-Proxy | `X-Forwarded-For` nur von konfigurierten Trusted Proxies akzeptiert |
+| **S6** (MEDIUM) | PIN ohne Format-Validierung | 4–8-stelliges Zifferformat erzwungen (Login, Erstellung, Reset) |
+| **S7** (LOW) | Upload-Auslieferung ohne Family-Scope | Family-Prefix im Dateinamen, Zugriffsprüfung beim Abruf |
+| **S8** (LOW) | Device-/Portal-Token als WS-Klartextnachricht | Auth über Handshake-Header/Cookie statt Erstnachricht (Android, Windows, Backend, Frontend) |
+| **S9** (LOW) | TAN-Redeem ohne eigenes Rate-Limit | 10/Minute ergänzt |
+| — | `localStorage`-Tokens im Web-Frontend (XSS-exfiltrierbar) | httpOnly-Cookies + CSRF (Double-Submit), Bearer-Clients (Flutter, Agents) unverändert kompatibel |
+| — | Kein serverseitiger Tamper-/Liveness-Alarm | Heartbeat-Watchdog: Alarm an Eltern, wenn ein aktives Gerät >10 Min. nicht mehr meldet |
+| — | Cleartext-HTTP in Android-Release-Builds nicht explizit verboten | `networkSecurityConfig` (nur Debug-Build erlaubt `10.0.2.2`/`localhost`) |
+| — | Kein CI, keine Dependency-Scans | `.github/workflows/ci.yml` (pytest + `pip-audit` für Backend/Windows-Agent, Build für Frontend), Dependabot für alle 4 Ökosysteme |
 
-## 3. Empfohlene Schutzstrategie
+## 4. Bekannte, bewusst nicht behobene Risiken
 
-### Phase 1: Grundschutz (Aufwand: 3-5 Tage, Performance: ±5%)
+Diese Punkte sind **nicht** vergessen — sie wurden geprüft und aus konkreten Gründen
+zurückgestellt. Vor einer Wiederaufnahme der Arbeit an der jeweiligen Komponente hier
+nachlesen, nicht neu diskutieren.
 
-```python
-# 1. TAN-Verschlüsselung
-class TAN(Base):
-    code_encrypted = Column(String)  # AES-256-GCM
-    iv = Column(String)  # 12 Byte IV
-    key_version = Column(Integer)  # Für Key-Rotation
+### A2 / W3 — TOTP-Secret weiterhin im Klartext auf dem Endgerät (HIGH, offen)
+`rule_engine.py` entschlüsselt das TOTP-Secret serverseitig und schickt es weiterhin
+unverändert an Android (`OfflineRuleCache.kt`) und Windows (`main.py`), wo es im Klartext
+gecacht wird. **Warum nicht gefixt:** Die echte Lösung ist eine Architekturänderung
+(serverseitige Challenge/Response statt Secret-Verteilung), kein Verschlüsselungs-Patch — das
+Secret darf grundsätzlich nie aufs Kindgerät. Das ist ein größerer, eigenständiger Umbau.
 
-# 2. App-Gruppen Verschlüsselung
-class AppGroup(Base):
-    name_encrypted = Column(String)
-    apps_encrypted = Column(JSON)  # Verschlüsselte App-Liste
+### Offline-Rule-Cache: keine Signatur, keine Verschlüsselung (MEDIUM, offen)
+Geprüft und **bewusst nicht umgesetzt**: Eine HMAC-Signatur der gecachten Regeln wurde
+durchdacht, aber verworfen, weil sie ohne den A2/W3-Fix keine echte Sicherheit bringt — wer per
+Root Zugriff auf die SharedPreferences hat, hat in der Regel auch Zugriff auf das
+Device-Token, aus dem sich ein gültiger Signierschlüssel ableiten ließe. Eine
+Signatur ohne gleichzeitige Härtung der Token-Speicherung wäre Security-Theater gewesen.
+EncryptedSharedPreferences (Android Keystore) für den Cache wäre unabhängig davon sinnvoll,
+erfordert aber eine neue Gradle-Abhängigkeit und konnte in dieser Session mangels
+Android-Build-Umgebung nicht verifiziert werden.
 
-# 3. Key-Management
-class Family(Base):
-    encrypted_key = Column(String)  # Mit Nutzerpasswort verschlüsselt
-    key_salt = Column(String)
-    recovery_code_hash = Column(String)  # 12-Wort-Recovery-Phrase
-```
+### Windows: App-Blocking per Executable-Name umgehbar (MEDIUM, offen)
+Umbenennen der `.exe` umgeht den Block (`blocker.py`, matched nur auf `proc.name()`). Ein
+robusterer Check (z. B. PE-„OriginalFilename"-Metadaten oder Pfad-Matching) wäre eine
+Erweiterung des Datenmodells (`app_group_map` kennt nur Name→Gruppe) auf beiden Seiten
+(Backend-Schema + Windows-Agent) — kein kleiner Fix, und ein technisch versiertes Kind kann die
+Datei ohnehin verschieben/kopieren. Geringer Sicherheitsgewinn im Verhältnis zum Umbau.
 
-**Risiken**:
-- Datenverlust bei Key-Vergessen (Lösung: Recovery-Codes)
-- Minimaler Performance-Overhead
+### Weitere akzeptierte Endgeräte-Limitierungen (aus der Ursprungsanalyse, ungeprüft/unverändert)
+- Tamper-Detection über SharedPrefs-Flag (`AppMonitorService.kt`) ist per Root fälschbar.
+- Safe-Mode = kompletter Schutzausfall, wird erkannt, aber nicht verhindert.
+- A11y/Device-Admin ohne Re-Enforcement deaktivierbar.
+- Systemzeit-Manipulation umgeht Zeitfenster/Daily-Reset/TOTP-Fenster.
+- Overlay per `FLAG_NOT_TOUCH_MODAL` umgehbar.
+- VPN-Detection erkennt, greift aber nicht durch.
+- Windows: Kind kann den Agent per Task-Manager beenden; der neue Heartbeat-Watchdog (Abschnitt 3)
+  alarmiert die Eltern *nachträglich*, verhindert das Beenden aber nicht.
 
-### Phase 2: Erweitert (Aufwand: 1-2 Wochen, Performance: ±15%)
+Diese Punkte teilen alle dieselbe Wurzel (Abschnitt 1) — ein Software-Agent ohne
+Device-Owner-Provisioning kann sie nicht vollständig schließen, nur die Kosten für eine Umgehung
+erhöhen.
 
-```typescript
-// Client-seitige Nutzungsdaten-Verarbeitung
-function processUsageData(usage: UsageEvent) {
-  // 1. Aggregation
-  const dailyHash = sha256(`${usage.childId}:${usage.date}:${usage.totalMinutes}`);
+### Play-Store-Policy-Risiko (offen, keine Code-Änderung möglich)
+`AccessibilityService` + `FOREGROUND_SERVICE_SPECIAL_USE` sind Google-seitig streng reguliert;
+Parental-Control-Apps werden häufig abgelehnt. Erfordert eine Store-Listing-Deklaration und ggf.
+Rücksprache mit Google, kein Code-Fix.
 
-  // 2. Selective Encryption
-  const encrypted = {
-    ...usage,
-    appPackage: encrypt(usage.appPackage, familyKey),
-    duration: encrypt(usage.duration.toString(), familyKey)
-  };
+## 5. Empfehlung bei Scope-Erweiterung
 
-  return { dailyHash, encrypted };
-}
-```
+Falls die App über den Eigenbedarf hinaus ausgebaut wird (siehe `PROJEKT-ANALYSE-2026-07-06.md`,
+Empfehlung: Android-only-MVP + Dogfooding statt Vollausbau):
 
-**Risiken**:
-- Komplexere Fehlerbehandlung
-- Synchronisationsprobleme möglich
+1. **Vor A2/W3:** Konzept für Challenge/Response-basierte TOTP-Validierung ohne
+   Secret-Verteilung an Endgeräte.
+2. **Danach erst** Offline-Rule-Cache-Signatur — sie baut auf einer sauberen
+   Token-/Secret-Speicherung auf, nicht umgekehrt.
+3. **DSFA, AVV mit Anthropic, Rechtsgrundlagen-Dokumentation** — nur falls tatsächlich über den
+   Eigenbedarf hinaus kommerzialisiert wird. Für reines Dogfooding in der eigenen Familie nicht
+   blockierend, aber auch nicht rechtlich geprüft.
 
-### Phase 3: Zero-Knowledge (Aufwand: 3-4 Wochen, Performance: ±25%)
+## 6. Monitoring (was heute schon läuft)
 
-```typescript
-// Quest-Verifikation mit ZKP
-async function verifyQuest(photo: File, requirements: QuestRequirements) {
-  // 1. Client generiert Proof
-  const { proof, publicSignals } = await generateZKProof(
-    photo,
-    requirements,
-    zkey
-  );
+- Heartbeat-Watchdog (`backend/app/services/heartbeat_watchdog.py`): Alarm an Eltern bei
+  Geräte-Stille >10 Min.
+- CI (`​.github/workflows/ci.yml`): Testsuite + `pip-audit` bei jedem Push/PR.
+- Dependabot (`.github/dependabot.yml`): wöchentliche Update-PRs für pip (Backend, Windows-Agent),
+  npm (Frontend), Gradle (Android), GitHub Actions.
 
-  // 2. Nur Proof wird gesendet (kein Foto!)
-  const response = await api.post('/verify-quest', { proof, publicSignals });
-
-  return response.valid;
-}
-```
-
-**Risiken**:
-- Hohe Komplexität
-- Falsch-positive/negative möglich
-- Browser-Kompatibilität
-
-## 4. Kosten-Nutzen-Analyse
-
-| Schutzmaßnahme | Sicherheitsgewinn | Aufwand | Performance | Datenverlust-Risiko | Empfehlung |
-|----------------|-------------------|---------|-------------|---------------------|------------|
-| **TAN-Verschlüsselung** | ⭐⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐ | **HOCH** |
-| **App-Gruppen-Verschlüsselung** | ⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐ | **HOCH** |
-| **Nutzungsdaten-Hashing** | ⭐⭐⭐ | ⭐ | ⭐⭐⭐⭐⭐ | ⭐ | **MITTEL** |
-| **ZKP für Quests** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐ | ⭐ | **NIEDRIG** (zu komplex) |
-| **Client-seitige Regeln** | ⭐⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐ | **MITTEL** |
-
-## 5. Praktische Empfehlung
-
-**Implementieren Sie Phase 1 + ausgewählte Teile von Phase 2**:
-
-```python
-# 1. Familien-Key-Management (Phase 1)
-def create_family_with_secure_key(name: str, password: str):
-    # Generiere 256-bit Key
-    family_key = os.urandom(32)
-
-    # Verschlüssele mit Nutzerpasswort
-    salt = os.urandom(16)
-    encrypted_key = encrypt_with_password(family_key, password, salt)
-
-    # Generiere Recovery-Code
-    recovery_phrase = generate_recovery_phrase(12)
-    recovery_hash = hash_recovery_phrase(recovery_phrase)
-
-    # Speichere in DB
-    family = Family(
-        name=name,
-        encrypted_key=encrypted_key,
-        key_salt=salt,
-        recovery_code_hash=recovery_hash
-    )
-    db.add(family)
-
-    return {
-        'family_id': family.id,
-        'recovery_phrase': recovery_phrase  # Nur einmal anzeigen!
-    }
-```
-
-**Mit diesen Maßnahmen erreichen Sie:**
-- ✅ 80% des Sicherheitsgewinns
-- ⚠️ Nur 20% des Implementierungsaufwands
-- ⚠️ Minimale Performance-Einbußen (±5%)
-- ✅ Geringes Datenverlust-Risiko (mit Recovery-Codes)
-
-**Nicht empfehlenswert**:
-- ❌ Volle Zero-Knowledge-Architektur (zu komplex)
-- ❌ Client-seitige Regelauswertung (Synchronisationsprobleme)
-- ❌ Homomorphe Verschlüsselung (nicht praxistauglich)
-
-## 6. Implementierungs-Roadmap
-
-### Woche 1: Key-Management
-- [ ] Familien-Key-Generierung
-- [ ] Passwort-basierte Verschlüsselung
-- [ ] Recovery-Phrase-System
-- [ ] Key-Rotation-Mechanismus
-
-### Woche 2: Selektive Verschlüsselung
-- [ ] TAN-Codes verschlüsseln
-- [ ] App-Gruppen verschlüsseln
-- [ ] Geräte-IDs hashen
-- [ ] Nutzungsdaten aggregieren
-
-### Woche 3: Testing & Sicherheit
-- [ ] Penetrationstests
-- [ ] Key-Recovery-Prozess testen
-- [ ] Performance-Messungen
-- [ ] Dokumentation
-
-## 7. Monitoring & Wartung
-
-### Wichtige Metriken:
-- Key-Recovery-Anfragen pro Woche
-- Verschlüsselungs/Entschlüsselungsfehler
-- Performance-Impact auf API-Endpunkte
-- Nutzerfeedback zu Usability
-
-### Regelmäßige Aufgaben:
-- Key-Rotation alle 6 Monate
-- Security-Audit alle 12 Monate
-- Backup-Recovery-Tests quartalsweise
-
-## Fazit
-
-Die empfohlene Strategie bietet eine ausgezeichnete Balance zwischen Sicherheit und Praktikabilität. Durch die Kombination aus selektiver Verschlüsselung kritischer Daten mit einem robusten Key-Management und Recovery-System können Sie die Datensicherheit deutlich erhöhen, ohne die Nutzererfahrung zu beeinträchtigen oder unnötige Komplexität einzuführen.
+**Nicht vorhanden:** `deploy.yml` deployt weiterhin unconditional bei jedem Push auf `main`, ohne
+auf CI-Erfolg zu warten. Das zu koppeln ist eine bewusste, eigene Entscheidung, keine
+Nebenwirkung dieser Analyse.
