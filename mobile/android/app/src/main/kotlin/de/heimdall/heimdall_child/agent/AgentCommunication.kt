@@ -127,7 +127,7 @@ class AgentCommunication(private val context: Context) {
 
                     when (type) {
                         "auth_ok" -> Log.i(TAG, "WebSocket authenticated")
-                        "rule_update" -> onRuleUpdate?.invoke(msg.optJSONObject("rules") ?: JSONObject())
+                        "rules_updated" -> onRuleUpdate?.invoke(msg.optJSONObject("rules") ?: JSONObject())
                         "block_app" -> onBlockApp?.invoke(msg.optString("app_group_id", ""))
                         "unblock_app" -> onUnblockApp?.invoke(msg.optString("app_group_id", ""))
                         "pong", "heartbeat_ack", "ack" -> { /* expected */ }
