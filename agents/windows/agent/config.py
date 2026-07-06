@@ -12,6 +12,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import secure_storage
+
 _DEFAULT_SERVER = "http://localhost:8000"
 _DEFAULT_API_PREFIX = "/api/v1"
 _HEARTBEAT_INTERVAL = 60  # seconds
@@ -74,6 +76,8 @@ class AgentConfig:
             for key, val in data.items():
                 if hasattr(cfg, key):
                     setattr(cfg, key, val)
+            if cfg.device_token:
+                cfg.device_token = secure_storage.unprotect(cfg.device_token)
 
         # Environment overrides
         if env := os.environ.get("HEIMDALL_SERVER_URL"):
@@ -84,12 +88,12 @@ class AgentConfig:
         return cfg
 
     def save(self) -> None:
-        """Persist current config to disk."""
+        """Persist current config to disk. device_token is DPAPI-encrypted at rest."""
         path = _config_dir() / "agent_config.json"
         data = {
             "server_url": self.server_url,
             "api_prefix": self.api_prefix,
-            "device_token": self.device_token,
+            "device_token": secure_storage.protect(self.device_token),
             "device_id": self.device_id,
             "child_id": self.child_id,
             "device_name": self.device_name,
@@ -100,3 +104,4 @@ class AgentConfig:
         }
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
+        secure_storage.restrict_file_acl(path)

@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
+from agent import secure_storage
 from agent.config import AgentConfig
+from tests.test_secure_storage import _FakeWin32Crypt
 
 
 def test_default_config(config: AgentConfig) -> None:
@@ -86,3 +90,22 @@ def test_env_override(
     loaded = AgentConfig.load()
     assert loaded.server_url == "http://from-env"
     assert loaded.device_token == "env-token"
+
+
+def test_device_token_is_dpapi_encrypted_on_disk(
+    tmp_config_dir: Path, monkeypatch: "pytest.MonkeyPatch"
+) -> None:
+    """Regression for CRITICAL W2 — device_token must never hit disk in cleartext."""
+    monkeypatch.setattr(secure_storage, "_HAS_DPAPI", True)
+    monkeypatch.setattr(secure_storage, "win32crypt", _FakeWin32Crypt())
+
+    cfg = AgentConfig(device_token="super-secret-token")
+    cfg.save()
+
+    config_path = tmp_config_dir / "agent_config.json"
+    on_disk = json.loads(config_path.read_text())
+    assert on_disk["device_token"] != "super-secret-token"
+    assert on_disk["device_token"].startswith("dpapi1$")
+
+    loaded = AgentConfig.load()
+    assert loaded.device_token == "super-secret-token"
