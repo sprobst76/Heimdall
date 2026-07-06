@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import secrets
 import signal
 import sys
 import threading
@@ -69,11 +70,26 @@ class HeimdallAgent:
             self._cache = OfflineCache()
             self._ws = WsClient(config, on_message=self._on_ws_message)
 
-        # Remote control server (optional)
+        # Remote control server (optional, demo-mode only — see CRITICAL W1:
+        # a LAN-reachable unauthenticated control server has no place in a
+        # real deployment against a child's device).
         self._remote = None
         if remote_control:
-            from .remote_control import RemoteControlServer
-            self._remote = RemoteControlServer(port=remote_port, agent=self)
+            if not demo_mode:
+                log.error(
+                    "Ignoring --remote-control: only permitted with --demo. "
+                    "A remote control server must never run against a real device."
+                )
+            else:
+                from .remote_control import RemoteControlServer
+                remote_secret = secrets.token_urlsafe(32)
+                log.warning(
+                    "Remote control secret (required as X-Remote-Control-Secret "
+                    "header on every request): %s", remote_secret,
+                )
+                self._remote = RemoteControlServer(
+                    port=remote_port, agent=self, secret=remote_secret,
+                )
 
         # State
         self._rules: dict[str, Any] = {}

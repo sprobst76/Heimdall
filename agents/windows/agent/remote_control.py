@@ -1,22 +1,24 @@
 """HTTP-based remote control API for the Heimdall agent.
 
-Provides a lightweight REST API that allows external tools (e.g. ``curl``
-from a developer machine) to inspect and control the agent at runtime.
-Useful for demo mode testing and debugging.
+Provides a lightweight REST API that allows local developer tools (e.g.
+``curl``) to inspect and control the agent at runtime. Demo-mode only,
+loopback-only, and shared-secret protected — see CRITICAL finding W1:
+this used to bind 0.0.0.0 with no authentication, letting anyone on the
+LAN unblock the device.
 
-Start with ``--remote-control`` flag::
+Start with ``--remote-control`` flag (requires ``--demo``)::
 
     python -m agent.main --demo --remote-control -v
 
-Then from any machine on the LAN::
+The agent prints a one-time secret to the log; every request must include it::
 
-    curl http://<agent-ip>:9876/status
-    curl -X POST http://<agent-ip>:9876/block -H 'Content-Type: application/json' -d '{"group_id":"gaming"}'
+    curl http://127.0.0.1:9876/status -H 'X-Remote-Control-Secret: <secret>'
 """
 
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 from typing import TYPE_CHECKING, Any
@@ -28,16 +30,41 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+_SECRET_HEADER = "X-Remote-Control-Secret"
+
 
 class RemoteControlServer:
-    """Embedded HTTP server for remote control of the agent."""
+    """Embedded HTTP server for remote control of the agent.
 
-    def __init__(self, port: int, agent: HeimdallAgent) -> None:
+    Demo-mode only: the caller (HeimdallAgent) must refuse to construct this
+    outside of demo mode, since it has no place in a real deployment against
+    a child's device.
+    """
+
+    def __init__(self, port: int, agent: HeimdallAgent, secret: str) -> None:
         self._port = port
         self._agent = agent
-        self._app = web.Application(middlewares=[self._error_middleware])
+        self._secret = secret
+        self._app = web.Application(
+            middlewares=[self._auth_middleware, self._error_middleware]
+        )
         self._runner: web.AppRunner | None = None
         self._setup_routes()
+
+    # ------------------------------------------------------------------
+    # Auth
+    # ------------------------------------------------------------------
+
+    @web.middleware
+    async def _auth_middleware(
+        self,
+        request: web.Request,
+        handler: Any,
+    ) -> web.StreamResponse:
+        supplied = request.headers.get(_SECRET_HEADER, "")
+        if not hmac.compare_digest(supplied, self._secret):
+            return web.json_response({"error": "Unauthorized"}, status=401)
+        return await handler(request)
 
     def _setup_routes(self) -> None:
         r = self._app.router
@@ -84,11 +111,12 @@ class RemoteControlServer:
         self._runner = web.AppRunner(self._app)
         await self._runner.setup()
 
-        site = web.TCPSite(self._runner, "0.0.0.0", self._port)
+        site = web.TCPSite(self._runner, "127.0.0.1", self._port)
         await site.start()
 
         log.info(
-            "Remote control running on http://0.0.0.0:%d", self._port,
+            "Remote control running on http://127.0.0.1:%d "
+            "(secret required via %s header)", self._port, _SECRET_HEADER,
         )
 
         # Block until agent signals stop
