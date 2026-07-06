@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Explicitly denies cleartext (plain HTTP) traffic in release builds. Android
+  already defaults to this for apps targeting API 28+, but making it explicit
+  removes any ambiguity if targetSdk or Flutter's default ever changes.
+  Debug builds override this (see src/debug/res/xml) to allow the emulator's
+  10.0.2.2 loopback used for local backend development.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
