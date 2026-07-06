@@ -3,7 +3,7 @@
 Business logic for TAN code generation, validation, and redemption.
 """
 
-import random
+import secrets
 from datetime import datetime, time, timezone
 
 from fastapi import HTTPException, status
@@ -33,8 +33,8 @@ BLACKOUT_END = time(6, 0)     # 06:00
 
 def _generate_code() -> str:
     """Generate a TAN code like 'HERO-774923'."""
-    word = random.choice(WORD_LIST)
-    digits = f"{random.randint(0, 999999):06d}"
+    word = secrets.choice(WORD_LIST)
+    digits = f"{secrets.randbelow(1_000_000):06d}"
     return f"{word}-{digits}"
 
 
