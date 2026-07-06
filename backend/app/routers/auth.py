@@ -8,12 +8,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from jose import JWTError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.cookies import REFRESH_COOKIE, clear_auth_cookies, set_auth_cookies
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -60,9 +61,14 @@ def _hash_token(token: str) -> str:
 
 
 async def _create_tokens_for_user(
-    db: AsyncSession, user: User
+    db: AsyncSession, user: User, response: Response
 ) -> TokenResponse:
-    """Create an access + refresh token pair and persist the refresh token."""
+    """Create an access + refresh token pair and persist the refresh token.
+
+    Sets them as cookies for the web frontend *and* returns them in the JSON
+    body for Bearer clients (Flutter app, native device agents) — both read
+    from the same endpoints.
+    """
     access_token = create_access_token(data={"sub": str(user.id)})
     raw_refresh = create_refresh_token(data={"sub": str(user.id)})
 
@@ -75,6 +81,8 @@ async def _create_tokens_for_user(
     db.add(refresh_record)
     await db.flush()
 
+    set_auth_cookies(response, access_token, raw_refresh)
+
     return TokenResponse(
         access_token=access_token,
         refresh_token=raw_refresh,
@@ -85,6 +93,7 @@ async def _create_tokens_for_user(
 @limiter.limit("5/minute")
 async def login(
     request: Request,
+    response: Response,
     body: LoginRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
@@ -104,13 +113,14 @@ async def login(
             detail="Ungültige E-Mail oder Passwort",
         )
 
-    return await _create_tokens_for_user(db, user)
+    return await _create_tokens_for_user(db, user, response)
 
 
 @router.post("/register", response_model=TokenResponse)
 @limiter.limit("3/minute")
 async def register(
     request: Request,
+    response: Response,
     body: RegisterRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
@@ -139,18 +149,31 @@ async def register(
     db.add(user)
     await db.flush()
 
-    return await _create_tokens_for_user(db, user)
+    return await _create_tokens_for_user(db, user, response)
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(
+    request: Request,
+    response: Response,
     body: RefreshRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Exchange a valid refresh token for a new token pair (rotation)."""
+    """Exchange a valid refresh token for a new token pair (rotation).
+
+    The refresh token comes from the request body (Bearer clients) or the
+    refresh_token cookie (web frontend, which can't read the httpOnly value).
+    """
+    raw_refresh_token = body.refresh_token or request.cookies.get(REFRESH_COOKIE)
+    if raw_refresh_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token missing",
+        )
+
     # Decode the refresh JWT to get the user id
     try:
-        payload = decode_token(body.refresh_token)
+        payload = decode_token(raw_refresh_token)
         user_id = payload.get("sub")
         token_type = payload.get("type")
         if user_id is None or token_type != "refresh":
@@ -165,7 +188,7 @@ async def refresh(
         )
 
     # Look up the stored refresh token by hash
-    token_hash = _hash_token(body.refresh_token)
+    token_hash = _hash_token(raw_refresh_token)
     result = await db.execute(
         select(RefreshToken).where(
             RefreshToken.token_hash == token_hash,
@@ -204,27 +227,34 @@ async def refresh(
             detail="User not found",
         )
 
-    return await _create_tokens_for_user(db, user)
+    return await _create_tokens_for_user(db, user, response)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
+    request: Request,
+    response: Response,
     body: RefreshRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Revoke the provided refresh token."""
-    token_hash = _hash_token(body.refresh_token)
-    result = await db.execute(
-        select(RefreshToken).where(
-            RefreshToken.token_hash == token_hash,
-            RefreshToken.revoked == False,  # noqa: E712
-        )
-    )
-    stored_token = result.scalar_one_or_none()
+    """Revoke the provided refresh token and clear auth cookies."""
+    raw_refresh_token = body.refresh_token or request.cookies.get(REFRESH_COOKIE)
 
-    if stored_token is not None:
-        stored_token.revoked = True
-        await db.flush()
+    if raw_refresh_token is not None:
+        token_hash = _hash_token(raw_refresh_token)
+        result = await db.execute(
+            select(RefreshToken).where(
+                RefreshToken.token_hash == token_hash,
+                RefreshToken.revoked == False,  # noqa: E712
+            )
+        )
+        stored_token = result.scalar_one_or_none()
+
+        if stored_token is not None:
+            stored_token.revoked = True
+            await db.flush()
+
+    clear_auth_cookies(response)
 
     # Always return 204 regardless of whether the token was found
     return None
@@ -234,6 +264,7 @@ async def logout(
 @limiter.limit("3/minute")
 async def register_with_invitation(
     request: Request,
+    response: Response,
     body: RegisterWithInvitationRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
@@ -292,13 +323,14 @@ async def register_with_invitation(
     invitation.used_at = now
     await db.flush()
 
-    return await _create_tokens_for_user(db, user)
+    return await _create_tokens_for_user(db, user, response)
 
 
 @router.post("/login-pin", response_model=TokenResponse)
 @limiter.limit("5/minute")
 async def login_pin(
     request: Request,
+    response: Response,
     body: PinLoginRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
@@ -336,7 +368,7 @@ async def login_pin(
     if not verify_password(body.pin, user.pin_hash):
         raise _login_failed
 
-    return await _create_tokens_for_user(db, user)
+    return await _create_tokens_for_user(db, user, response)
 
 
 @router.put("/profile")

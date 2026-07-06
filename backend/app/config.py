@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
+    # Whether auth cookies get the Secure flag (requires HTTPS). Keep True in
+    # any real deployment; set False only for plain-HTTP local dev.
+    COOKIE_SECURE: bool = True
+
     # Comma-separated list of reverse-proxy IPs allowed to set X-Forwarded-For
     # for rate-limiting purposes (or "*" to trust any peer — only safe when
     # this service has no directly-reachable network path, e.g. no published

@@ -12,6 +12,7 @@ from jose import JWTError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cookies import ACCESS_COOKIE
 from app.core.security import decode_token
 from app.database import get_db
 from app.services.connection_manager import connection_manager
@@ -29,19 +30,28 @@ async def portal_websocket(
     """WebSocket endpoint for the parent portal.
 
     Protocol:
-    1. Client connects and sends JWT access_token as first text message
+    1. Client authenticates via the access_token cookie (sent automatically
+       by the browser on the handshake) or an Authorization: Bearer header —
+       never a post-connect plaintext message (see finding S8).
     2. Server validates token, checks parent role
     3. On success: sends auth_ok, registers connection
     4. Server pushes invalidation events: { type: "invalidate", keys: [...] }
     5. Client can send "ping" → server replies "pong"
     """
+    auth_header = websocket.headers.get("authorization", "")
+    token = (
+        auth_header.removeprefix("Bearer ").strip()
+        if auth_header.startswith("Bearer ")
+        else websocket.cookies.get(ACCESS_COOKIE)
+    )
+    if not token:
+        await websocket.close(code=4001)
+        return
+
     await websocket.accept()
     family_id = None
 
     try:
-        # First message must be the JWT access token
-        token = await websocket.receive_text()
-
         try:
             payload = decode_token(token)
             user_id = payload.get("sub")

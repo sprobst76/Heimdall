@@ -1,23 +1,30 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cookies import ACCESS_COOKIE
+from app.core.csrf import verify_csrf
 from app.core.security import decode_token
 from app.database import get_db
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+# auto_error=False: the web frontend authenticates via the access_token
+# cookie instead of a header, so a missing header must not error here — the
+# cookie fallback below is checked before the request is rejected.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
 async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
+    header_token: Annotated[str | None, Depends(oauth2_scheme)] = None,
 ):
-    """Extract and validate the JWT from the Authorization header.
+    """Extract and validate the JWT from the Authorization header or the
+    access_token cookie (Bearer header takes precedence when both are sent).
 
     Returns the User ORM instance for the authenticated user.
 
@@ -30,6 +37,14 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+    token = header_token or request.cookies.get(ACCESS_COOKIE)
+    if token is None:
+        raise credentials_exception
+
+    if header_token is None:
+        # Cookie-authenticated (web frontend) — enforce CSRF on unsafe methods.
+        verify_csrf(request)
 
     try:
         payload = decode_token(token)

@@ -103,6 +103,9 @@ class TestTotpSetup:
 
     async def test_setup_without_auth_is_unauthorized(self, client, registered_parent):
         child_id = await _create_child(client, registered_parent, name="NoAuthKind")
+        # Simulate a genuinely logged-out request — the parent's own
+        # registration set auth cookies on this shared client.
+        client.cookies.clear()
         resp = await client.post(f"/api/v1/children/{child_id}/totp/setup")
         assert resp.status_code == 401
 

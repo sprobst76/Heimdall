@@ -13,7 +13,10 @@ class TokenResponse(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    # Optional: the web frontend relies on the httpOnly refresh_token cookie
+    # instead (it can't read the cookie value to put it here). Bearer clients
+    # (Flutter, native agents) still send it explicitly.
+    refresh_token: str | None = None
 
 
 class RegisterRequest(BaseModel):

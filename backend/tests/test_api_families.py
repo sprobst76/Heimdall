@@ -30,6 +30,10 @@ class TestGetFamily:
 
     async def test_get_family_unauthenticated(self, client, registered_parent):
         p = registered_parent
+        # registered_parent's own registration set auth cookies on this shared
+        # client (like a real browser session) — clear them to simulate a
+        # genuinely logged-out request rather than just omitting the header.
+        client.cookies.clear()
         resp = await client.get(f"/api/v1/families/{p['family_id']}")
         assert resp.status_code == 401
 
