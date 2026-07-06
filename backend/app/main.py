@@ -143,6 +143,26 @@ async def _cleanup_loop() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Heartbeat Watchdog background task
+# ---------------------------------------------------------------------------
+async def _heartbeat_watchdog_loop() -> None:
+    """Check every 2 minutes for devices that stopped sending heartbeats."""
+    from app.database import async_session
+    from app.services.heartbeat_watchdog import check_device_heartbeats
+
+    while True:
+        await asyncio.sleep(120)
+        try:
+            async with async_session() as db:
+                count = await check_device_heartbeats(db)
+                await db.commit()
+                if count:
+                    logger.info("Heartbeat watchdog: %d new stale-device alerts", count)
+        except Exception:
+            logger.exception("Heartbeat watchdog error")
+
+
+# ---------------------------------------------------------------------------
 # Holiday Sync background task
 # ---------------------------------------------------------------------------
 async def _holiday_sync_loop() -> None:
@@ -185,7 +205,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     tan_schedule_task = asyncio.create_task(_tan_schedule_loop())
     holiday_task = asyncio.create_task(_holiday_sync_loop())
     cleanup_task = asyncio.create_task(_cleanup_loop())
+    heartbeat_watchdog_task = asyncio.create_task(_heartbeat_watchdog_loop())
     yield
+    heartbeat_watchdog_task.cancel()
     cleanup_task.cancel()
     holiday_task.cancel()
     tan_schedule_task.cancel()
