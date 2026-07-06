@@ -24,21 +24,17 @@ export function useDashboardWebSocket(options?: DashboardWebSocketOptions) {
   onNotificationRef.current = options?.onNotification;
 
   const connect = useCallback(() => {
-    const token = localStorage.getItem('access_token');
-    if (!token || !mountedRef.current) return;
+    if (!mountedRef.current) return;
 
     // Build WebSocket URL from current location
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/api/v1/portal/ws`;
 
     try {
+      // The browser sends the access_token cookie automatically on the WS
+      // handshake (same-origin) — no token to attach manually.
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
-
-      ws.onopen = () => {
-        // Send JWT token as first message for authentication
-        ws.send(token);
-      };
 
       ws.onmessage = (event) => {
         try {

@@ -1,9 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';        // eager — always needed
 import DashboardPage from './pages/DashboardPage'; // eager — first page after login
+import { useCurrentUser } from './hooks/useAuth';
 
 // Lazy-loaded routes — downloaded on first navigation to that page
 const ChildrenPage       = lazy(() => import('./pages/ChildrenPage'));
@@ -32,8 +34,18 @@ const queryClient = new QueryClient({
 });
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('access_token');
-  if (!token) return <Navigate to="/login" replace />;
+  // Tokens are httpOnly cookies now — there's no synchronous way to check
+  // "am I logged in" from JS, so this asks the backend via /auth/me instead.
+  const { isLoading, isError } = useCurrentUser();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+  if (isError) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
