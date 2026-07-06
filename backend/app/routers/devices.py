@@ -8,11 +8,12 @@ import secrets
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user, require_parent
+from app.core.dependencies import get_current_user, require_child, require_parent
+from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.device import Device, DeviceCoupling
 from app.models.user import User
@@ -109,6 +110,69 @@ async def register_device(
     return {
         "device": DeviceResponse.model_validate(device),
         "device_token": raw_token,  # Only returned once at registration
+    }
+
+
+@router.post("/self-register", response_model=dict, status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/hour")
+async def self_register_device(
+    request: Request,
+    child_id: uuid.UUID,
+    body: DeviceCreate,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: User = Depends(require_child),
+):
+    """Let a child's own device register itself (auto-registration on first launch).
+
+    Unlike register_device (parent-only), this lets the Flutter app obtain its
+    own device_token without a separate parent-driven pairing step — a child
+    only ever registers a device for themselves, and this changes nothing
+    about the threat model: the child already has physical access to
+    whichever device the agent runs on. Idempotent per device_identifier, so
+    a retry after a crash (token received but not yet persisted locally)
+    reissues a fresh token for the same device row instead of creating a
+    duplicate.
+    """
+    if current_user.id != child_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Kein Zugriff",
+        )
+
+    existing = await db.execute(
+        select(Device).where(Device.device_identifier == body.device_identifier)
+    )
+    device = existing.scalar_one_or_none()
+
+    if device is not None and device.child_id != child_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Device identifier already registered to another child",
+        )
+
+    raw_token = secrets.token_urlsafe(48)
+
+    if device is None:
+        device = Device(
+            child_id=child_id,
+            name=body.name,
+            type=body.type,
+            device_identifier=body.device_identifier,
+            device_token_hash=_hash_token(raw_token),
+            status="active",
+        )
+        db.add(device)
+    else:
+        device.name = body.name
+        device.type = body.type
+        device.device_token_hash = _hash_token(raw_token)
+
+    await db.flush()
+    await db.refresh(device)
+
+    return {
+        "device": DeviceResponse.model_validate(device),
+        "device_token": raw_token,  # Only returned once per registration/rotation
     }
 
 

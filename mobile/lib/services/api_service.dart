@@ -149,6 +149,21 @@ class ApiService {
     return response.data;
   }
 
+  // Device registration (child self-registers their own device)
+  Future<Map<String, dynamic>> registerDeviceSelf(
+    String childId, {
+    required String name,
+    required String type,
+    required String deviceIdentifier,
+  }) async {
+    final response = await _dio.post('/children/$childId/devices/self-register', data: {
+      'name': name,
+      'type': type,
+      'device_identifier': deviceIdentifier,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
   // TOTP
   Future<Map<String, dynamic>> unlockTotp(
       String childId, String code, String mode) async {

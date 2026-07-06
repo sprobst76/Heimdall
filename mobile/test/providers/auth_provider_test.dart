@@ -24,10 +24,23 @@ void main() {
 
     test('checkAuth sets isLoggedIn true when token exists', () async {
       when(() => mockApi.isLoggedIn()).thenAnswer((_) async => true);
+      when(() => mockApi.getMe()).thenAnswer(
+        (_) async => {'id': 'child-1', 'family_id': 'fam-1', 'name': 'Leo'},
+      );
 
       await provider.checkAuth();
 
       expect(provider.isLoggedIn, true);
+      expect(provider.childId, 'child-1');
+    });
+
+    test('checkAuth logs out when session token is stale', () async {
+      when(() => mockApi.isLoggedIn()).thenAnswer((_) async => true);
+      when(() => mockApi.getMe()).thenThrow(Exception('401'));
+
+      await provider.checkAuth();
+
+      expect(provider.isLoggedIn, false);
     });
 
     test('checkAuth sets isLoggedIn false when no token', () async {
@@ -85,6 +98,9 @@ void main() {
 
     test('notifies listeners on state change', () async {
       when(() => mockApi.isLoggedIn()).thenAnswer((_) async => true);
+      when(() => mockApi.getMe()).thenAnswer(
+        (_) async => {'id': 'child-1', 'family_id': 'fam-1', 'name': 'Leo'},
+      );
 
       var notified = false;
       provider.addListener(() => notified = true);

@@ -1,7 +1,9 @@
 import 'dart:io' show Platform;
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'services/api_service.dart';
@@ -142,6 +144,7 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _permissionsOk = false;
   bool _permissionsChecked = false;
+  static const _storage = FlutterSecureStorage();
 
   @override
   void initState() {
@@ -185,6 +188,7 @@ class _AuthGateState extends State<AuthGate> {
       }
 
       if (criticalOk) {
+        if (!widget.autoLogin) await _configureAgent();
         await AgentBridge.startMonitoring();
         if (widget.autoLogin) await _setupDemoBlocking();
         if (mounted) setState(() => _permissionsOk = true);
@@ -196,8 +200,12 @@ class _AuthGateState extends State<AuthGate> {
             builder: (_) => const PermissionSetupScreen(),
           ),
         );
-        if (result == true && widget.autoLogin) {
-          await _setupDemoBlocking();
+        if (result == true) {
+          if (widget.autoLogin) {
+            await _setupDemoBlocking();
+          } else {
+            await _configureAgent();
+          }
         }
         if (mounted) setState(() => _permissionsOk = true);
       }
@@ -205,6 +213,53 @@ class _AuthGateState extends State<AuthGate> {
       debugPrint('Permission check error: $e');
       if (mounted) setState(() => _permissionsOk = true);
     }
+  }
+
+  /// Stellt sicher, dass der native Agent einen gueltigen device_token hat.
+  ///
+  /// Registriert das Geraet beim ersten Aufruf selbst (Kind-Session, kein
+  /// Eltern-Pairing noetig — siehe A1) und cached Token/Device-ID lokal,
+  /// damit nicht bei jedem Start neu registriert wird.
+  Future<void> _configureAgent() async {
+    final childId = context.read<AuthProvider>().childId;
+    if (childId == null) return;
+    final api = context.read<ApiService>();
+
+    try {
+      var deviceToken = await _storage.read(key: 'agent_device_token');
+      var deviceId = await _storage.read(key: 'agent_device_id');
+
+      if (deviceToken == null || deviceId == null) {
+        var deviceIdentifier = await _storage.read(key: 'agent_device_identifier');
+        deviceIdentifier ??= _generateDeviceIdentifier();
+        await _storage.write(key: 'agent_device_identifier', value: deviceIdentifier);
+
+        final result = await api.registerDeviceSelf(
+          childId,
+          name: Platform.isWindows ? 'Windows-Geraet' : 'Android-Geraet',
+          type: Platform.isWindows ? 'windows' : 'android',
+          deviceIdentifier: deviceIdentifier,
+        );
+        deviceToken = result['device_token'] as String;
+        deviceId = (result['device'] as Map)['id'] as String;
+        await _storage.write(key: 'agent_device_token', value: deviceToken);
+        await _storage.write(key: 'agent_device_id', value: deviceId);
+      }
+
+      await AgentBridge.configure(
+        serverUrl: ApiService.baseUrl.replaceFirst('/api/v1', ''),
+        deviceToken: deviceToken,
+        deviceId: deviceId,
+      );
+    } catch (e) {
+      debugPrint('Agent configuration error: $e');
+    }
+  }
+
+  String _generateDeviceIdentifier() {
+    final rand = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
   Future<void> _setupDemoBlocking() async {

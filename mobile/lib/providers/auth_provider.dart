@@ -17,6 +17,18 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> checkAuth() async {
     _isLoggedIn = await _api.isLoggedIn();
+    if (_isLoggedIn) {
+      // Resuming a session (not a fresh login) — child/family info isn't
+      // known yet, but agent configuration and several screens need it.
+      try {
+        final me = await _api.getMe();
+        _childId = me['id'];
+        _familyId = me['family_id'];
+        _childName = me['name'];
+      } catch (e) {
+        _isLoggedIn = false;
+      }
+    }
     notifyListeners();
   }
 
