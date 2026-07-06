@@ -16,8 +16,13 @@ from sqlalchemy.pool import StaticPool
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite+aiosqlite://")
 
-# Ensure settings can be loaded without .env
+# Ensure settings can be loaded without .env (e.g. in CI, which never
+# checks out the gitignored .env file)
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-unit-tests")
+os.environ.setdefault("TOTP_ENCRYPTION_KEY", "dGVzdC10b3RwLWVuY3J5cHRpb24ta2V5LTMyYnl0ISE=")
+# The test client talks plain HTTP (no TLS) — Secure cookies wouldn't be
+# stored/sent by a real browser over http, and httpx's cookie jar mirrors that.
+os.environ.setdefault("COOKIE_SECURE", "false")
 
 from app.database import Base  # noqa: E402
 
