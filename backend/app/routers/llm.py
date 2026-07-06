@@ -51,16 +51,26 @@ async def verify_proof(
     request: Request,
     body: VerifyProofRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_parent),
 ):
     """Verify a quest proof photo using AI vision.
 
-    If the confidence is >= 80%, the quest is auto-approved and a TAN is generated.
-    Otherwise, the result is stored for parent review.
+    Parent-only: triggers the AI check for a child's submitted proof. If the
+    confidence is >= 80%, the quest is auto-approved (as a system/AI decision,
+    not attributed to the requesting parent) and a TAN is generated. Otherwise,
+    the result is stored for parent review.
     """
     # Load the quest instance
+    try:
+        instance_id = uuid.UUID(body.quest_instance_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Quest instance not found",
+        )
+
     result = await db.execute(
-        select(QuestInstance).where(QuestInstance.id == body.quest_instance_id)
+        select(QuestInstance).where(QuestInstance.id == instance_id)
     )
     instance = result.scalar_one_or_none()
     if instance is None:
@@ -69,10 +79,8 @@ async def verify_proof(
             detail="Quest instance not found",
         )
 
-    # Verify the user has access
-    if instance.child_id != current_user.id and current_user.family_id != (
-        await _get_child_family_id(db, instance.child_id)
-    ):
+    # Verify the parent belongs to the child's family
+    if current_user.family_id != await _get_child_family_id(db, instance.child_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No access to this quest",
@@ -117,11 +125,12 @@ async def verify_proof(
 
     auto_approved = False
 
-    # Auto-approve if confidence is high enough
+    # Auto-approve if confidence is high enough. reviewer_id=None marks this
+    # as a system/AI decision rather than attributing it to a human reviewer
+    # (the requesting parent merely triggered the check, they didn't approve it).
     if ai_result["approved"] and ai_result["confidence"] >= AUTO_APPROVE_THRESHOLD:
-        # Use a system user ID for auto-review
         instance = await review_quest(
-            db, instance, current_user.id, approved=True, feedback=ai_result["feedback"]
+            db, instance, None, approved=True, feedback=ai_result["feedback"]
         )
         auto_approved = True
 

@@ -101,11 +101,13 @@ async def submit_proof(
             instance.ai_result = ai_result
             await db.flush()
 
-            # Auto-approve if high confidence
+            # Auto-approve if high confidence. reviewer_id=None marks this as
+            # a system/AI decision — the child must never be recorded as their
+            # own reviewer, since that would let them self-approve their quest.
             threshold = settings.LLM_AUTO_APPROVE_THRESHOLD
             if ai_result.get("approved") and ai_result.get("confidence", 0) >= threshold:
                 instance = await review_quest(
-                    db, instance, instance.child_id,
+                    db, instance, None,
                     approved=True, feedback=ai_result.get("feedback"),
                 )
 
@@ -116,11 +118,14 @@ async def submit_proof(
 async def review_quest(
     db: AsyncSession,
     instance: QuestInstance,
-    reviewer_id: uuid.UUID,
+    reviewer_id: uuid.UUID | None,
     approved: bool,
     feedback: str | None = None,
 ) -> QuestInstance:
-    """Parent reviews a quest submission. On approval, generates a TAN."""
+    """Review a quest submission (parent, or None for a system/AI auto-approve).
+
+    On approval, generates a TAN.
+    """
     if instance.status != "pending_review":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
