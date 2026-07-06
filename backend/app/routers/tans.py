@@ -6,11 +6,12 @@ Endpoints for generating, listing, redeeming, and invalidating TANs.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, require_parent
+from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.tan import TAN
 from app.models.user import User
@@ -112,7 +113,9 @@ async def generate_tan(
 
 
 @router.post("/redeem", response_model=TANResponse)
+@limiter.limit("10/minute")
 async def redeem_tan_endpoint(
+    request: Request,
     child_id: uuid.UUID,
     body: TANRedeemRequest,
     db: Annotated[AsyncSession, Depends(get_db)],

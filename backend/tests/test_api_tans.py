@@ -133,6 +133,22 @@ class TestRedeemTAN:
         )
         assert resp.status_code == 404
 
+    async def test_redeem_is_rate_limited(self, client, registered_parent):
+        """Regression for S9 — brute-forcing TAN codes must hit a rate limit."""
+        p = registered_parent
+        child_id = await _create_child(client, p)
+
+        responses = [
+            await client.post(
+                f"/api/v1/children/{child_id}/tans/redeem",
+                headers=p["headers"],
+                json={"code": f"FAKE-{i:04d}"},
+            )
+            for i in range(11)
+        ]
+        assert responses[-1].status_code == 429
+        assert all(r.status_code == 404 for r in responses[:10])
+
 
 class TestInvalidateTAN:
     async def test_invalidate_tan(self, client, registered_parent):
