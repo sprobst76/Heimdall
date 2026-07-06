@@ -72,9 +72,10 @@ async def upload_proof(
             detail=f"File too large. Maximum size: {MAX_FILE_SIZE // (1024 * 1024)} MB",
         )
 
-    # Generate unique filename
+    # Generate unique filename, prefixed with the uploader's family_id so
+    # get_uploaded_file can enforce family scoping without a DB lookup.
     ext = Path(file.filename or "image.jpg").suffix or ".jpg"
-    filename = f"{uuid.uuid4()}{ext}"
+    filename = f"{current_user.family_id}_{uuid.uuid4()}{ext}"
 
     # Save file
     upload_dir = _get_upload_dir()
@@ -94,12 +95,19 @@ async def get_uploaded_file(
     filename: str,
     current_user=Depends(get_current_user),
 ):
-    """Serve an uploaded file."""
+    """Serve an uploaded file. Only the uploader's own family may access it."""
     # Prevent path traversal
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid filename",
+        )
+
+    owner_family_id, sep, _rest = filename.partition("_")
+    if not sep or owner_family_id != str(current_user.family_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this file",
         )
 
     upload_dir = _get_upload_dir()
