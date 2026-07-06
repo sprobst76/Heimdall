@@ -42,7 +42,7 @@ void main() {
     mockAdapter.close();
   });
 
-  ResponseBody _jsonResponse(Object data, {int statusCode = 200}) {
+  ResponseBody jsonResponse(Object data, {int statusCode = 200}) {
     return ResponseBody.fromString(
       json.encode(data),
       statusCode,
@@ -55,7 +55,7 @@ void main() {
   group('ApiService', () {
     test('getQuests calls correct endpoint', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse([
+          .thenAnswer((_) async => jsonResponse([
                 {'id': 'q1', 'status': 'available'}
               ]));
 
@@ -75,7 +75,7 @@ void main() {
 
     test('claimQuest calls correct endpoint', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse({'status': 'claimed'}));
+          .thenAnswer((_) async => jsonResponse({'status': 'claimed'}));
 
       final result = await api.claimQuest('child-1', 'inst-1');
 
@@ -93,7 +93,7 @@ void main() {
 
     test('getTans calls correct endpoint', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse([
+          .thenAnswer((_) async => jsonResponse([
                 {'id': 't1', 'code': 'ODIN-1234'}
               ]));
 
@@ -105,7 +105,7 @@ void main() {
 
     test('redeemTan sends code in body', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse({'status': 'redeemed'}));
+          .thenAnswer((_) async => jsonResponse({'status': 'redeemed'}));
 
       final result = await api.redeemTan('child-1', 'ODIN-1234');
 
@@ -122,7 +122,7 @@ void main() {
 
     test('chat returns response string', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse({'response': 'Hallo Leo!'}));
+          .thenAnswer((_) async => jsonResponse({'response': 'Hallo Leo!'}));
 
       final result = await api.chat('Wie viel Zeit habe ich?', []);
 
@@ -131,7 +131,7 @@ void main() {
 
     test('getQuestStats calls correct endpoint', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse({
+          .thenAnswer((_) async => jsonResponse({
                 'completed_today': 2,
                 'minutes_earned_today': 45,
               }));
@@ -143,7 +143,7 @@ void main() {
 
     test('getQuestTemplates calls families endpoint', () async {
       when(() => mockAdapter.fetch(any(), any(), any()))
-          .thenAnswer((_) async => _jsonResponse([
+          .thenAnswer((_) async => jsonResponse([
                 {'id': 'tmpl-1', 'name': 'Test'}
               ]));
 

@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 
 import '../agent/win_service.dart';
-import '../agent/win_monitor.dart';
 
 class WindowsAgentBridge {
   final WinAgentService _service = WinAgentService();

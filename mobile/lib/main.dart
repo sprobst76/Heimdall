@@ -13,7 +13,6 @@ import 'providers/auth_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/permission_setup_screen.dart';
-import 'screens/blocking_overlay_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

@@ -6,7 +6,7 @@
 library;
 
 import 'dart:async';
-import 'dart:io' show Platform, Process;
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 
