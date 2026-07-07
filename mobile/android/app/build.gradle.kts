@@ -42,7 +42,7 @@ dependencies {
     // JSON
     implementation("org.json:json:20240303")
     // AndroidX Lifecycle
-    implementation("androidx.lifecycle:lifecycle-service:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-service:2.11.0")
     // SharedPreferences (for offline rule cache)
     implementation("androidx.preference:preference-ktx:1.2.1")
     // WorkManager for periodic background sync (rule refresh)
