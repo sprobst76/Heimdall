@@ -1,0 +1,29 @@
+{
+  "source_path": "/home/spro/development/Heimdall/SECURITY_ANALYSIS.md",
+  "type": "ADR",
+  "confidence": "medium",
+  "manifest_override": true,
+  "title": "Heimdall — Sicherheitsanalyse",
+  "summary": "Documents Heimdall's actual security posture as of 2026-07-06: implemented fixes for critical findings (IDOR, plaintext TOTP secret, unauthenticated remote control) and deliberately deferred risks with rationale.",
+  "scope": [
+    "TOTP secret handling",
+    "TAN codes",
+    "Device token storage (Windows DPAPI)",
+    "Device token hashing (backend)",
+    "JWT/cookie authentication",
+    "Quest photo uploads",
+    "Analytics data retention",
+    "PIN validation",
+    "Android agent security",
+    "Windows agent security",
+    "Heartbeat watchdog",
+    "CI/CD and dependency scanning",
+    "Offline rule cache signing"
+  ],
+  "cross_refs": [
+    "PROJEKT-ANALYSE-2026-07-06.md"
+  ],
+  "locked": false,
+  "precedence": null,
+  "notes": "MANIFEST_TYPE=ADR applied per instructions (authoritative, skipped heuristic/content classification). However, content structure resembles a security audit/status report (data classification table, implemented-fixes table, accepted-risk sections) rather than a classic single-decision ADR with Context/Decision/Consequences and an Accepted/Proposed status field. No explicit lock/status marker present, so locked=false despite ADR type. Confidence set to medium to reflect this structural mismatch between manifest-declared type and observed content signals."
+}

@@ -1,0 +1,23 @@
+{
+  "source_path": "/home/spro/development/Heimdall/docs/local/FEATURE-PLAN.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "title": "Heimdall Feature-Plan: 4 neue Features",
+  "summary": "Local (non-pushed) planning notes for four proposed features (vacation mode, low-usage rewards, family registration frontend, quest categories/homework), now marked as already implemented.",
+  "scope": [
+    "Ferienmodus / DayTypeOverride",
+    "Holiday sync (OpenHolidays API)",
+    "TAN reward system / UsageRewardRule",
+    "Family registration frontend",
+    "FamilyInvitation system",
+    "QuestTemplate categories",
+    "Schulaufgaben (homework) fields",
+    "AI-Verify proof checking",
+    "Checklist quests"
+  ],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "Document header explicitly states (as of 2026-07-07) that all 4 described features are already implemented (usage_reward_service.py, HolidaysPage.tsx, registration tab in LoginPage.tsx, category/homework fields in QuestsPage.tsx). Content reads structurally like a PRD/SPEC hybrid (feature tables, proposed data models, endpoints), but per manifest override and its own header it should be treated as historical/informational context only, not as open scope, requirements, or technical constraints to extract."
+}

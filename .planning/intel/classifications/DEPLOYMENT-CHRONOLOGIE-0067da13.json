@@ -1,0 +1,13 @@
+{
+  "source_path": "/home/spro/development/Heimdall/docs/local/DEPLOYMENT-CHRONOLOGIE.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "title": "Deployment-Chronologie",
+  "summary": "Local, non-pushed log of the phased production deployment of Heimdall backend and frontend on the VPS, including fixes encountered.",
+  "scope": ["backend deployment", "frontend deployment", "Docker", "docker-compose", "Traefik", "PostgreSQL", "nginx", "TypeScript build errors", "healthcheck configuration", "FAMILY_ID hardcoding", "React Query guards", "mixed content HTTPS middleware", "SQLAlchemy date_trunc grouping bug", "test data seeding"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": ""
+}

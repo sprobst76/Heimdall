@@ -1,0 +1,13 @@
+{
+  "source_path": "/home/spro/development/Heimdall/docs/local/DEPLOYMENT.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "title": "Heimdall Deployment-Dokumentation",
+  "summary": "Local runbook describing Heimdall's VPS infrastructure, Docker containers, Traefik routing, deployment commands, and known issues.",
+  "scope": ["VPS deployment", "Docker containers", "Traefik reverse proxy", "PostgreSQL", "Redis", "FastAPI backend", "nginx frontend", "deploy.sh script", "test/fake data"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": ""
+}

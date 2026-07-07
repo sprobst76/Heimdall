@@ -1,0 +1,27 @@
+{
+  "source_path": "/home/spro/development/Heimdall/PROJEKT-ANALYSE-2026-07-06.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "title": "Heimdall — Projekt-Vollanalyse",
+  "summary": "Read-only full-project analysis of Heimdall's security, architecture, scope realism, and business case, ending with a scope-cut recommendation.",
+  "scope": [
+    "Heimdall",
+    "Backend (FastAPI)",
+    "Eltern-Portal (React PWA)",
+    "Flutter Kind-App",
+    "Android-Agent (Kotlin)",
+    "Windows-Agent (Python)",
+    "iOS-Agent (Swift)",
+    "TOTP / Eltern-Override",
+    "Cross-Family-IDOR / Analytics",
+    "Scope-Schnitt / Android-only-MVP",
+    "Business Case / Monetarisierung"
+  ],
+  "cross_refs": [
+    "SECURITY_ANALYSIS.md"
+  ],
+  "locked": false,
+  "precedence": null,
+  "notes": ""
+}

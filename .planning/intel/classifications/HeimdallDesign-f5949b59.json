@@ -1,0 +1,37 @@
+{
+  "source_path": "/home/spro/development/Heimdall/HeimdallDesign.md",
+  "type": "SPEC",
+  "confidence": "high",
+  "manifest_override": true,
+  "title": "HEIMDALL - Wächter der digitalen Welt",
+  "summary": "Comprehensive technical design for HEIMDALL parental-control system: architecture, data model, rule engine, TAN/quest systems, LLM integration, API and DB schema.",
+  "scope": [
+    "FastAPI backend",
+    "PostgreSQL",
+    "Redis cache",
+    "Eltern-Portal (React PWA)",
+    "Flutter Kind-App",
+    "Android Agent (Kotlin)",
+    "iOS Agent (Swift)",
+    "Windows Agent (Python)",
+    "Rule Engine (TimeRule, DayType)",
+    "TAN-System",
+    "Quest-System",
+    "LLM-Integration (Claude API)",
+    "Analytics-Engine",
+    "Device Coupling",
+    "API-Design",
+    "Datenbank-Schema",
+    "DSGVO/Datenschutz",
+    "Anti-Umgehung",
+    "Entwicklungsplan (Phasen 1-7)",
+    "Monetarisierung"
+  ],
+  "cross_refs": [
+    "PROJEKT-ANALYSE-2026-07-06.md",
+    "SECURITY_ANALYSIS.md"
+  ],
+  "locked": false,
+  "precedence": null,
+  "notes": ""
+}
