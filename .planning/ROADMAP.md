@@ -38,7 +38,15 @@ security-remediated system)
      Play Store policy risk explicitly weighed
   3. A fresh install of parent portal + child app + Android agent succeeds end-to-end against the
      production VPS deployment (not just local/dev)
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Wave 0: Upgrade Flutter SDK to satisfy pubspec.yaml's Dart ^3.10.4 constraint
+- [ ] 01-02-PLAN.md — REL-03: Make ApiService.baseUrl build-time configurable (--dart-define=API_BASE_URL)
+- [ ] 01-03-PLAN.md — REL-03: Generate real release keystore, wire signingConfigs.release
+- [ ] 01-04-PLAN.md — REL-01: Add missing PWA manifest icons, deploy, verify no console warning
+- [ ] 01-05-PLAN.md — REL-02: Decide and document Android distribution path (ADB vs Play Console)
+- [ ] 01-06-PLAN.md — REL-03: Combined release build + fresh-install E2E verification against production
 **UI hint**: yes
 
 ### Phase 2: Family Dogfooding Launch
@@ -94,6 +102,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Release Polish & Distribution Decision | 0/TBD | Not started | - |
+| 1. Release Polish & Distribution Decision | 0/6 | Not started | - |
 | 2. Family Dogfooding Launch | 0/TBD | Not started | - |
 | 3. Dogfooding Feedback & Stabilization | 0/TBD | Not started | - |
