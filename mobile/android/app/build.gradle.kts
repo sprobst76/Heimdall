@@ -46,7 +46,7 @@ dependencies {
     // SharedPreferences (for offline rule cache)
     implementation("androidx.preference:preference-ktx:1.2.1")
     // WorkManager for periodic background sync (rule refresh)
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
