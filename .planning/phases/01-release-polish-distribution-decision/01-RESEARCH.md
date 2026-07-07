@@ -372,7 +372,7 @@ technical APIs.
 | A2 | Play Console internal testing track's review exemption extends in practice to reduce/avoid the accessibility-tool declaration friction, not just general "policy/security review" | Summary, Pattern 1 alternatives | If Google still requires the full accessibility declaration + prominent-disclosure video even for internal-testing-only apps, the "internal testing is lower friction" recommendation is weaker than stated — worth a quick manual check in Play Console's actual UI before committing to this path in REL-02's plan |
 | A3 | No existing brand/logo source asset (SVG or high-res PNG) exists anywhere in the repo that could be reused for the PWA icons | Standard Stack (Supporting), Don't Hand-Roll | If Stefan has a logo elsewhere (not in this git repo), a new task to "design an icon" would be unnecessary busywork — confirm before planning icon creation from scratch |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does Stefan already have a preferred visual identity/logo for "Heimdall" (a shield/watchman
    motif, matching "Wächter der digitalen Welt")?**
@@ -383,6 +383,9 @@ technical APIs.
    - Recommendation: default to a simple generated icon (e.g., a shield glyph in the existing
      indigo palette) unless Stefan specifies otherwise — REL-01's bar is "no console warning," not
      brand polish.
+   - **RESOLVED:** default shield-glyph icon per `01-UI-SPEC.md`'s Icon Asset Spec, generated and
+     rendered during planning of Plan 01-04; Plan 01-04 Task 3 gives Stefan a human-verify
+     checkpoint to reject the visual result if unwanted.
 
 2. **Is the Motorola Defy (Android 11, minSdk 26 compatible) the actual target device for REL-03's
    fresh-install verification, or a placeholder/different device for the child?**
@@ -394,6 +397,9 @@ technical APIs.
    - Recommendation: confirm with Stefan before the plan schedules a `checkpoint:human-verify` step
      requiring physical device access — per Stefan's own device-status-checking habits, `adb
      devices` should be checked live at execution time rather than assumed.
+   - **RESOLVED:** device identity confirmed via Plan 01-06 Task 3's human-verify checkpoint,
+     which live-checks `adb devices` and confirms target-device identity with Stefan at execution
+     time rather than assuming it here.
 
 ## Environment Availability
 
