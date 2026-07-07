@@ -17,7 +17,7 @@ jobs:
       COOKIE_SECURE: "false"
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen
       - run: uv run pytest -q
 
@@ -28,7 +28,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen
       - name: pip-audit (known-vulnerability scan of resolved dependencies)
         run: uvx pip-audit --local
@@ -40,7 +40,7 @@ jobs:
         working-directory: agents/windows
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --extra test
       - run: uv run pytest -q
 
@@ -51,7 +51,7 @@ jobs:
         working-directory: agents/windows
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --extra test
       - name: pip-audit (known-vulnerability scan of resolved dependencies)
         run: uvx pip-audit --local
