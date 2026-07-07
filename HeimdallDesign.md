@@ -4,6 +4,24 @@
 
 ---
 
+> ## 📌 Scope-Entscheidung (2026-07-07)
+>
+> Nach der Sicherheitsanalyse vom 2026-07-06 (siehe `PROJEKT-ANALYSE-2026-07-06.md`, `SECURITY_ANALYSIS.md`)
+> ist der **aktive Scope auf ein Android-only-MVP geschnitten**: Backend + Eltern-PWA + Flutter-App +
+> **nur** Android-Agent, Kern-Loop App-Gruppen + Zeitregeln + Quest → TAN → Bonuszeit.
+>
+> **Pausiert** (Substanz bleibt erhalten, nicht gestrichen — siehe unten):
+> - **Phase 5 — Windows-Agent** (Sicherheits-Fixes wurden noch gemacht, aber keine Weiterentwicklung)
+> - **Phase 7 — iOS-Agent** (war ohnehin nie begonnen)
+> - **§7 LLM-Text-Regel-Editor + Kind-Chatbot** (laufende Kosten, kein MVP-Kernwert)
+> - **§9 Advanced-Analytics/Heatmaps/Anomalie-Erkennung**, **Gerätekopplung**, **§14 Monetarisierung/Multi-Tenant**
+>
+> Ziel: erst der Kern-Loop in der eigenen Familie bewähren (Dogfooding), bevor weiterer Scope aufgemacht wird.
+> Vor jeder Wiederaufnahme eines pausierten Bereichs: `SECURITY_ANALYSIS.md` Abschnitt 4 lesen (bekannte,
+> bewusst offene Risiken je Bereich).
+
+---
+
 ## 1. Vision & Philosophie
 
 HEIMDALL ist mehr als eine Kindersicherung. Es ist ein **Erziehungswerkzeug**, das Bildschirmzeit nicht nur kontrolliert, sondern Kinder dazu motiviert, sich ihre digitale Zeit aktiv zu verdienen. Statt eines reinen Verbotssystems entsteht ein Kreislauf aus **Verantwortung → Belohnung → Selbstregulation**.
