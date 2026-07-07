@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 1 UI-SPEC approved
-last_updated: "2026-07-07T09:49:31.396Z"
-last_activity: 2026-07-07 -- Phase 1 planning complete
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-07-07T10:34:10.484Z"
+last_activity: 2026-07-07
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 6
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -22,18 +22,18 @@ See: .planning/PROJECT.md (updated 2026-07-07)
 
 **Core value:** The quest-loop runs stably in Stefan's own family's daily life — the child
 actually uses it, no critical security incident occurs. No commercialization goal.
-**Current focus:** Phase 1 — Release Polish & Distribution Decision
+**Current focus:** Phase 01 — release-polish-distribution-decision
 
 ## Current Position
 
-Phase: 1 of 3 (Release Polish & Distribution Decision)
-Plan: Not yet broken down
+Phase: 01 (release-polish-distribution-decision) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-07-07 -- Phase 1 planning complete
+Last activity: 2026-07-07
 already DONE — this is a substantially-built system (~336 files, ~30k LOC) that just completed a
 major security-remediation pass, not a from-scratch build.
 
-Progress: [░░░░░░░░░░] 0% (of this roadmap's 3 forward-looking phases; historical build work —
+Progress: [██░░░░░░░░] 17%
 core quest/TAN loop, security fixes S1-S9/A1/W1/W2, production deployment — is already shipped
 and verified, see PROJECT.md → Validated)
 
@@ -57,6 +57,7 @@ and verified, see PROJECT.md → Validated)
 - Trend: N/A
 
 *Updated after each plan completion*
+| Phase 01 P01 | 41min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,8 @@ Full decision log lives in PROJECT.md → Key Decisions. Most relevant to curren
 
 - A2/W3, offline-cache-signing, exe-rename-bypass: locked deferred risks — do not silently fix
   during Phase 3 stabilization work without escalating to Stefan first (see STAB-02)
+
+- [Phase 01]: Upgraded existing global Flutter SDK in place (flutter upgrade, stable channel) rather than installing a second SDK/fvm/version manager — Preserves the single SDK reference point used by both the flutter CLI and the Android Gradle includeBuild path
 
 ### Pending Todos
 
@@ -94,7 +97,7 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-07-07T06:36:53.371Z
-Stopped at: Phase 1 UI-SPEC approved
+Last session: 2026-07-07T10:34:10.476Z
+Stopped at: Completed 01-01-PLAN.md
 before `/gsd:plan-phase 1`
-Resume file: .planning/phases/01-release-polish-distribution-decision/01-UI-SPEC.md
+Resume file: None

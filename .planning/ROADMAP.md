@@ -47,7 +47,7 @@ security-remediated system)
 Plans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Wave 0: Upgrade Flutter SDK to satisfy pubspec.yaml's Dart ^3.10.4 constraint
+- [x] 01-01-PLAN.md — Wave 0: Upgrade Flutter SDK to satisfy pubspec.yaml's Dart ^3.10.4 constraint
 - [ ] 01-02-PLAN.md — REL-03: Make ApiService.baseUrl build-time configurable (--dart-define=API_BASE_URL)
 - [ ] 01-03-PLAN.md — REL-03: Generate real release keystore, wire signingConfigs.release
 - [ ] 01-04-PLAN.md — REL-01: Add missing PWA manifest icons, deploy, verify no console warning
@@ -121,6 +121,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Release Polish & Distribution Decision | 0/6 | Not started | - |
+| 1. Release Polish & Distribution Decision | 1/6 | In Progress|  |
 | 2. Family Dogfooding Launch | 0/TBD | Not started | - |
 | 3. Dogfooding Feedback & Stabilization | 0/TBD | Not started | - |
