@@ -16,7 +16,7 @@ jobs:
       TOTP_ENCRYPTION_KEY: dGVzdC10b3RwLWVuY3J5cHRpb24ta2V5LTMyYnl0ISE=
       COOKIE_SECURE: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v3
       - run: uv sync --frozen
       - run: uv run pytest -q
@@ -27,7 +27,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v3
       - run: uv sync --frozen
       - name: pip-audit (known-vulnerability scan of resolved dependencies)
@@ -39,7 +39,7 @@ jobs:
       run:
         working-directory: agents/windows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v3
       - run: uv sync --extra test
       - run: uv run pytest -q
@@ -50,7 +50,7 @@ jobs:
       run:
         working-directory: agents/windows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v3
       - run: uv sync --extra test
       - name: pip-audit (known-vulnerability scan of resolved dependencies)
@@ -62,7 +62,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -78,7 +78,7 @@ jobs:
       run:
         working-directory: frontend/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
